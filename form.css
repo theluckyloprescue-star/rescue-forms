@@ -77,3 +77,6 @@ dd.none { color: var(--quiet); font-weight: 500; }
 #thanks { text-align: center; padding-block: 2rem; }
 #tick { display: block; width: 4.5rem; margin: 0 auto 1rem; fill: var(--accent); }
 #tick path { fill: none; stroke: var(--on-accent); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+
+/* An invite's code, easy to read across to another device. */
+#code { font: 700 1.5rem/1.4 ui-monospace, monospace; text-align: center; user-select: all; }

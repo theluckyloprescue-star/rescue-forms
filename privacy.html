@@ -17,7 +17,7 @@
 <section class="card">
   <h2>In short</h2>
   <ul>
-    <li>A rescue's records stay on its own devices and, if it chooses, in its own Google Drive.</li>
+    <li>A rescue's records are kept on its own devices, and those of the team it invites.</li>
     <li>We cannot read those records.</li>
     <li>There are no adverts and no tracking, and nothing is sold.</li>
   </ul>
@@ -31,13 +31,20 @@
   <h2>Records in the app</h2>
   <p>Rescues can record animals, health notes, tasks, money, and contact details for people such as adopters, fosterers and volunteers. These are stored on the device and are encrypted with a key that only that device has. They are not sent to us.</p>
   <p>Photos stay where they already are on the device. The app remembers where to find them.</p>
-  <p>If a rescue chooses to share between devices, the app writes one file to a place the rescue picks, such as its own Google Drive. The app does not add a password to this file, so anyone the rescue lets open it can read the records in it. Files a rescue exports, prints or sends are the same. Google's own privacy policy covers its Drive service.</p>
+  <p>A rescue can also choose to share through one file in a place it picks, such as its own Google Drive. The app does not add a password to this file, so anyone the rescue lets open it can read the records in it. Files a rescue exports, prints or sends are the same. Google's own privacy policy covers its Drive service.</p>
+</section>
+<section class="card">
+  <h2>Sharing with a team</h2>
+  <p>An owner of a rescue can invite people to share its records. Nothing is sent this way until an owner makes the first invite.</p>
+  <p>After that, each change, and a small version of each picture, is encrypted on the device it was made on and passed to the team's other devices. The key is only on those devices and, locked with the invite's code, in an invite that has not run out. We do not have it, so we cannot read what is passed on.</p>
+  <p>The encrypted changes wait in the same database as online forms, described below. They are deleted once every device in the team has them, or after 30 days. Invites are deleted after 7 days. For each device the database keeps random numbers, what it may do (look, change, or manage the team), and the day it last connected. It never has anyone's name. This is deleted when the device stops sharing, or after a year without use.</p>
+  <p>Someone the rescue removes stops receiving anything, and the app erases the rescue's records from their device the next time it is online. It cannot take back what they exported or wrote down before then.</p>
 </section>
 <section class="card">
   <h2>Forms filled in online</h2>
   <p>A rescue can send someone a link to a form. When that person presses send, their answers, photos and signature are encrypted on their own device. Only that rescue's app has the key to open them. We do not.</p>
   <p>The encrypted form waits in a database run for us by Supabase, on servers in Ireland. It is deleted once the rescue's app has saved it, or after 30 days if nobody collects it. The blank questions of a form are stored there too, until the rescue stops its links or has not used them for a year.</p>
-  <p>The form page is hosted by GitHub. Like any website, GitHub and Supabase see the internet address of a device that connects to them, and may keep it for a short time for security. Our database also keeps a scrambled version for up to about three hours, to stop anyone flooding it with forms. We do not use it to identify anyone.</p>
+  <p>The form page is hosted by GitHub. Like any website, GitHub and Supabase see the internet address of a device that connects to them, and may keep it for a short time for security. Our database also keeps a scrambled version for up to about three hours, to stop anyone flooding it. We do not use it to identify anyone.</p>
 </section>
 <section class="card">
   <h2>Location</h2>
@@ -52,7 +59,7 @@
   <h2>Other permissions</h2>
   <ul>
     <li><strong>Notifications</strong> are for reminders and for telling you that a form has arrived.</li>
-    <li><strong>Internet access</strong> is used only for online forms.</li>
+    <li><strong>Internet access</strong> is used only for online forms and for sharing with a team.</li>
     <li><strong>Camera pictures</strong> are taken with your own camera app and saved in your gallery.</li>
   </ul>
 </section>
@@ -62,7 +69,7 @@
 </section>
 <section class="card">
   <h2>Deleting your information</h2>
-  <p>In the app, open Settings and choose “Erase this device” to remove every record it keeps there. In Forms, an owner can choose “Stop links I have sent”, which saves anything still waiting and then deletes the rescue's forms from our database. A shared file in Google Drive can be deleted there. Removing the app also removes its records from the device.</p>
+  <p>In the app, open Settings and choose “Erase this device” to remove every record it keeps there. In Forms, an owner can choose “Stop links I have sent”, which saves anything still waiting and then deletes the rescue's forms from our database. In Team, “Stop sharing here” removes that device from our database, and when the last device stops, everything about the team goes. A shared file in Google Drive can be deleted there. Removing the app also removes its records from the device.</p>
 </section>
 <section class="card">
   <h2>Your rights</h2>

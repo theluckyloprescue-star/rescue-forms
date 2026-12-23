@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- This page sends nothing anywhere. The code is after the # in the link, which browsers keep to themselves. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Join a rescue on Database4Rescue</title>
+<link rel="stylesheet" href="form.css">
+</head>
+<body>
+<main>
+  <header class="card">
+    <h1 id="title">You are invited to join a rescue</h1>
+    <p id="intro">This invite works once, on one Android phone or tablet, for 7 days.</p>
+  </header>
+  <div id="steps" hidden>
+    <section class="card">
+      <h2>1. Get the app</h2>
+      <p id="get">If Database4Rescue is not on this device yet, ask the person who invited you for it.</p>
+      <a id="store" class="button quiet" hidden>Get it from Google Play</a>
+    </section>
+    <section class="card">
+      <h2>2. Join</h2>
+      <p>Then press this. The app opens with your invite filled in.</p>
+      <a id="open" class="button">Open the app</a>
+      <p id="stuck" role="status" hidden>Nothing happened? Put the app on this device first, then press the button again.</p>
+    </section>
+    <section class="card">
+      <h2>Or type the code</h2>
+      <p>In the app, press <strong>Join a rescue</strong> and type:</p>
+      <p id="code"></p>
+    </section>
+  </div>
+  <footer><a href="privacy.html">Privacy policy</a></footer>
+</main>
+<script src="join.js"></script>
+</body>
+</html>
