@@ -23,7 +23,7 @@ h1 { margin: 0 0 .5rem; font-size: 1.875rem; font-weight: 800; line-height: 1.2;
 h2 { margin: 1.75rem .25rem .75rem; font-size: 1.375rem; font-weight: 800; line-height: 1.25; }
 .card h2 { margin: 0 0 .5rem; }
 #rescue { margin: 0 0 .125rem; color: var(--accent); font-weight: 800; }
-#intro, #declaration, #doneText, #thanksText { margin: 0 0 1rem; white-space: pre-line; }
+#intro, #declaration, #doneText, #thanksText, dd { margin: 0 0 1rem; white-space: pre-line; }
 label, legend, .label { display: block; margin: 0 0 .5rem; padding: 0; font-weight: 700; }
 fieldset.card { display: block; }
 /* A legend normally sits on the border. This keeps it inside the card. */
@@ -56,3 +56,22 @@ button:disabled { opacity: .6; }
 #error { margin: 1rem .25rem 0; color: var(--bad); font-weight: 700; }
 #error:empty { display: none; }
 footer { margin: 2rem .25rem 0; }
+#doneText { margin: 0 .25rem 1rem; }
+/* The answers to look over, with the buttons always in sight below them. */
+dl { margin: 0; }
+dt { color: var(--quiet); font-size: .95rem; }
+dd { margin: 0 0 1rem; font-weight: 700; }
+dd.none { color: var(--quiet); font-weight: 500; }
+#review .photos { display: flex; flex-wrap: wrap; gap: .5rem; }
+#review img { width: 6rem; height: 6rem; object-fit: cover; border-radius: .75rem; }
+#review canvas { display: block; width: min(100%, 18rem); border-radius: .75rem; background: #fff; }
+#bar { position: sticky; bottom: 0; z-index: 1; margin: 1.25rem -.875rem 0; padding: .75rem .875rem max(.75rem, env(safe-area-inset-bottom)); background: var(--page); border-top: 1px solid var(--soft); }
+#bar button, #bar .button { margin-top: 0; }
+#bar > * + .pair, #bar > button + a { margin-top: .5rem !important; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.pair > * { padding-inline: .5rem; background: var(--panel); }
+#sendError { margin: 0 .25rem .625rem; color: var(--bad); font-weight: 700; }
+#sendError:empty { display: none; }
+#thanks { text-align: center; padding-block: 2rem; }
+#tick { display: block; width: 4.5rem; margin: 0 auto 1rem; fill: var(--accent); }
+#tick path { fill: none; stroke: var(--on-accent); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }

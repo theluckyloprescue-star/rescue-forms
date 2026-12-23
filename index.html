@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- connect-src 'none' stops this page sending answers anywhere, even by mistake. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src blob: data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<!-- connect-src lets this page talk to the letterbox and nowhere else. Answers are locked before they go there. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src blob: data:; connect-src https://wdhlovwurybtwaakxsft.supabase.co; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <title>Rescue form</title>
@@ -43,21 +43,32 @@
     <p id="error" role="alert"></p>
     <button type="submit">Finish</button>
   </form>
-  <section id="done" class="card" hidden>
-    <h2 tabindex="-1" id="doneTitle">One last step</h2>
+  <button type="button" id="retry" hidden>Try again</button>
+  <section id="done" hidden>
+    <h2 tabindex="-1" id="doneTitle">Check your answers</h2>
     <p id="doneText"></p>
-    <button type="button" id="share" hidden></button>
-    <a id="save" class="button">Save my form</a>
-    <a id="email" class="button quiet" hidden>Write an email</a>
-    <button type="button" id="back" class="text">Change my answers</button>
+    <div id="review"></div>
+    <div id="bar">
+      <p id="sendError" role="alert"></p>
+      <button type="button" id="send"></button>
+      <button type="button" id="share" hidden></button>
+      <a id="email" class="button" hidden>Write an email</a>
+      <div class="pair">
+        <button type="button" id="back" class="quiet">Change answers</button>
+        <a id="save" class="button quiet">Save a copy</a>
+      </div>
+    </div>
   </section>
   <section id="thanks" class="card" hidden>
-    <h2 tabindex="-1" id="thanksTitle">Thank you</h2>
+    <svg id="tick" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="24"/><path d="m14 25 7 7 14-15"/></svg>
+    <h2 tabindex="-1" id="thanksTitle">Sent</h2>
     <p id="thanksText"></p>
-    <button type="button" id="again" class="text">Send it again</button>
+    <a id="saveAfter" class="button quiet">Save a copy</a>
+    <button type="button" id="again" class="text" hidden>Send it again</button>
   </section>
-  <footer>Your answers stay on this device until you send them. This website does not receive or keep them.</footer>
+  <footer id="footer"></footer>
 </main>
+<script src="post.js"></script>
 <script src="forms.js"></script>
 <script src="form.js"></script>
 </body>

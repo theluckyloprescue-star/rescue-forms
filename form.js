@@ -2,21 +2,80 @@
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
 const PHOTO_SIDE = 1600, MAX_PHOTOS = 4;
-let link, photos = [], strokes = [], unsaved = false, pdfUrl;
+let link, photos = [], strokes = [], unsaved = false, pdfUrl, finished;
 
 const toBytes = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
 const toBase64 = bytes => { let s = ''; for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode(...bytes.subarray(i, i + 32768)); return btoa(s); };
 
-/** The link holds only what differs from the built-in forms in forms.js, so it stays short. */
+const fromLink = text => toBytes(text.replace(/-/g, '+').replace(/_/g, '/'));
+const join = (...parts) => {
+  const all = new Uint8Array(parts.reduce((n, p) => n + p.byteLength, 0));
+  let at = 0;
+  for (const p of parts) { all.set(ArrayBuffer.isView(p) ? new Uint8Array(p.buffer, p.byteOffset, p.byteLength) : new Uint8Array(p), at); at += p.byteLength; }
+  return all;
+};
+const words = text => new TextEncoder().encode(text);
+
+/** Asks the letterbox for something. The only place this page sends anything. */
+async function post(what, values, seconds) {
+  const reply = await fetch(`${POST.address}/rest/v1/rpc/${what}`, {
+    method: 'POST', headers: { apikey: POST.key, 'content-type': 'application/json' }, body: JSON.stringify(values), signal: AbortSignal.timeout(seconds * 1000),
+  });
+  if (!reply.ok) throw Object.assign(new Error('refused'), { status: reply.status });
+  return reply.status === 204 ? null : reply.json();
+}
+
+async function aesKey(from, salt, purpose, use) {
+  const base = await crypto.subtle.importKey('raw', from, 'HKDF', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt, info: words(purpose) }, base, { name: 'AES-GCM', length: 256 }, false, [use]);
+}
+
+/** Links hold half of the rescue's public key, because the other half can be worked out from it. */
+function wholeKey(half) {
+  const p = 2n ** 256n - 2n ** 224n + 2n ** 192n + 2n ** 96n - 1n, b = 0x5ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604bn;
+  const hex = bytes => [...bytes].map(v => v.toString(16).padStart(2, '0')).join('');
+  const x = BigInt('0x' + hex(half.subarray(1)));
+  let y = 1n, square = (x ** 3n - 3n * x + b) % p;
+  if (square < 0n) square += p;
+  for (let power = (p + 1n) / 4n; power; power >>= 1n) { if (power & 1n) y = y * square % p; square = square * square % p; }
+  if ((y & 1n) !== BigInt(half[0] & 1)) y = p - y;
+  return join(new Uint8Array([4]), half.subarray(1), Uint8Array.from(y.toString(16).padStart(64, '0').match(/../g), h => parseInt(h, 16)));
+}
+
+/** Locks a form so that only the rescue can open it. The app has the other side of this in Letterbox.kt. */
+async function lock(data, rescueKey) {
+  const kind = { name: 'ECDH', namedCurve: 'P-256' };
+  const theirs = await crypto.subtle.importKey('raw', wholeKey(rescueKey), kind, false, []);
+  const mine = await crypto.subtle.generateKey(kind, false, ['deriveBits']);
+  const from = new Uint8Array(await crypto.subtle.exportKey('raw', mine.publicKey));
+  const shared = await crypto.subtle.deriveBits({ name: 'ECDH', public: theirs }, mine.privateKey, 256);
+  // Each form has a key of its own, so the starting value can always be zero.
+  return join(from, await crypto.subtle.encrypt({ name: 'AES-GCM', iv: new Uint8Array(12) }, await aesKey(shared, join(from, rescueKey), 'Database4Rescue letter', 'encrypt'), data));
+}
+
+/**
+ * A link names the rescue's key and a form, and the newest questions are fetched. Everything after "#" stays in the browser.
+ * Older links, and previews, hold the questions themselves. They have nowhere to send to.
+ */
 async function readLink() {
-  const packed = toBytes(location.hash.slice(1).replace(/-/g, '+').replace(/_/g, '/'));
+  const [first, id] = location.hash.slice(1).split('.');
+  let packed = fromLink(first), to;
+  if (id) {
+    const box = toBase64(new Uint8Array(await crypto.subtle.digest('SHA-256', packed))).replace(/\+/g, '-').replace(/\//g, '_').slice(0, 22);
+    const locked = await post('form_get', { box, id }, 30).catch(() => { throw Object.assign(new Error('not reached'), { offline: true }); });
+    if (!locked) throw Object.assign(new Error('closed'), { closed: true });
+    const bytes = toBytes(locked);
+    to = { box, key: packed };
+    packed = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.subarray(0, 12) }, await aesKey(packed, new Uint8Array(32), 'Database4Rescue form', 'decrypt'), bytes.subarray(12));
+  }
   const stream = new Blob([packed]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
   const sent = JSON.parse(await new Response(stream).text());
+  if (sent.v === 2 && sent.closed) throw Object.assign(new Error('closed'), { closed: true });
   const base = sent.b ? Object.hasOwn(FORMS, sent.b) && FORMS[sent.b] : {};
   if (sent.v !== 2 || !base) throw new Error('unknown form');
   const rescue = String(sent.r || ''), fill = text => String(text || '').replaceAll('{rescue}', rescue);
   const questions = (sent.q || base.questions).map(q => typeof q === 'number' ? base.questions[q] : q);
-  return { rescue, email: String(sent.e || ''), colour: String(sent.c || ''), form: {
+  return { rescue, to, preview: !!sent.p, email: String(sent.e || ''), colour: String(sent.c || ''), form: {
     id: String(sent.id || base.id), title: String(sent.t ?? base.title), intro: fill(sent.i ?? base.intro), declaration: fill(sent.d ?? base.declaration),
     questions: questions.map(q => ({ ...q, options: q.options || [], label: fill(q.label), help: fill(q.help) })),
   } };
@@ -86,6 +145,7 @@ function show() {
   document.title = `${form.title}: ${rescue}`;
   $('rescue').textContent = rescue; $('title').textContent = form.title; $('intro').textContent = form.intro; $('declaration').textContent = form.declaration;
   $('needed').hidden = false;
+  $('footer').textContent = link.to ? `Your answers are locked on this device before they are sent, so only ${rescue} can open them.` : 'Your answers stay on this device until you send them.';
   let section = '';
   form.questions.forEach((q, i) => {
     if (q.section && q.section !== section) $('questions').append(el('h2', { textContent: q.section }));
@@ -108,11 +168,11 @@ function answer(i) {
 // Choosing a photo can make a phone reload the page, so written answers are kept until this tab is closed or the form is sent.
 const DRAFT = 'draft' + location.hash;
 const boxes = () => [...$('form').querySelectorAll('input:not([type=file]), select, textarea')];
-function keep() { try { sessionStorage.setItem(DRAFT, JSON.stringify([boxes().map(b => /radio|checkbox/.test(b.type) ? b.checked : b.value), strokes])); } catch { /* Private browsing can forbid this. */ } }
+function keep() { try { sessionStorage.setItem(DRAFT, JSON.stringify([boxes().map(b => /radio|checkbox/.test(b.type) ? b.checked : b.value), strokes, JSON.stringify(link.form)])); } catch { /* Private browsing can forbid this. */ } }
 function restore() {
   try {
-    const [values, lines] = JSON.parse(sessionStorage.getItem(DRAFT)) || [];
-    if (!values) return;
+    const [values, lines, form] = JSON.parse(sessionStorage.getItem(DRAFT)) || [];
+    if (form !== JSON.stringify(link.form)) return; // Nothing kept, or the rescue has changed the questions since.
     boxes().forEach((b, i) => { if (/radio|checkbox/.test(b.type)) b.checked = !!values[i]; else b.value = values[i] ?? ''; });
     strokes = lines; redraw();
     for (const box of $('form').querySelectorAll('fieldset')) box.onchange?.();
@@ -141,7 +201,9 @@ async function shrink(file) {
   const scale = Math.min(1, PHOTO_SIDE / Math.max(image.width, image.height));
   const c = el('canvas', { width: Math.round(image.width * scale), height: Math.round(image.height * scale) });
   c.getContext('2d').drawImage(image, 0, 0, c.width, c.height);
-  return { canvas: c, jpeg: await jpeg(c, .8) };
+  let small = await jpeg(c, .8);
+  for (let quality = .6; small.length > 1_000_000 && quality > .2; quality -= .15) small = await jpeg(c, quality);
+  return { canvas: c, jpeg: small };
 }
 const jpeg = async (c, quality) => new Uint8Array(await (await new Promise(r => c.toBlob(r, 'image/jpeg', quality))).arrayBuffer());
 $('photos').onchange = async () => {
@@ -232,46 +294,93 @@ function firstProblem() {
 }
 
 $('form').oninput = e => { unsaved = true; for (const i of e.target.closest('.card').querySelectorAll('[aria-invalid]')) i.removeAttribute('aria-invalid'); $('error').textContent = ''; update(); keep(); };
+/** Everything they wrote, to look over before it goes. */
+function review(form) {
+  const parts = [];
+  let section, list;
+  for (const [i, q] of link.form.questions.entries()) {
+    const said = form.answers.find(a => a.key === q.key);
+    if (!said) continue;
+    if (!list || q.section !== section) { list = el('dl', { className: 'card' }); if (q.section) parts.push(el('h2', { textContent: q.section })); parts.push(list); section = q.section; }
+    list.append(el('dt', { textContent: q.label }), el('dd', { textContent: said.value || 'Not answered', className: said.value ? '' : 'none' }));
+  }
+  if (photos.length) parts.push(el('h2', { textContent: 'Photos' }), el('div', { className: 'card photos' }, ...photos.map(p => el('img', { src: p.canvas.toDataURL('image/jpeg', .5), alt: 'Photo you added' }))));
+  const signed = el('div', { className: 'card' }, el('p', { textContent: form.declaration }), el('p', { className: 'label', textContent: `Agreed and signed by ${form.signedName}` }));
+  if (strokes.length) { const c = el('canvas', { width: 600, height: 200 }); drawStrokes(c.getContext('2d'), 0, 0, 1); signed.append(c); }
+  $('review').replaceChildren(...parts, el('h2', { textContent: 'Declaration' }), signed);
+}
+
+const only = shown => { for (const id of ['form', 'done', 'thanks']) $(id).hidden = id !== shown; $('intro').hidden = $('needed').hidden = shown !== 'form'; scrollTo(0, 0); };
+
+function thank(title, message, again) {
+  unsaved = false; try { sessionStorage.removeItem(DRAFT); } catch { /* Nothing was kept. */ }
+  $('thanksTitle').textContent = title; $('thanksText').textContent = message; $('again').hidden = !again;
+  only('thanks'); $('thanksTitle').focus();
+}
+
+/** The old way, for links made before the letterbox and for when it cannot be reached: the person sends the PDF themselves. */
+function offerMessage() {
+  const { rescue, email } = link, { file } = finished, canShare = !!navigator.canShare?.({ files: [file] });
+  $('share').hidden = !canShare; $('share').textContent = link.to ? 'Send it as a message instead' : `Send to ${rescue}`;
+  $('share').onclick = async () => { try { await navigator.share({ files: [file], title: file.name }); thank('Thank you', `Once your message shows as sent, you are finished. ${rescue} will be in touch.`, true); } catch { /* The person closed the share window. */ } };
+  $('email').hidden = !email || canShare;
+  if (email) $('email').href = `mailto:${encodeURIComponent(email).replace('%40', '@')}?subject=${encodeURIComponent(file.name)}&body=${encodeURIComponent('My completed form is attached.')}`;
+  for (const id of ['share', 'email']) $(id).classList.toggle('quiet', !!link.to);
+  return canShare ? `Then press Send, choose WhatsApp, email or wherever you usually talk to ${rescue}, and press send there.` : `Then save a copy and attach it to a message or email to ${rescue}${email ? ` at ${email}` : ''}.`;
+}
+
 $('form').onsubmit = async event => {
   event.preventDefault();
   const problem = firstProblem();
   $('error').textContent = problem;
   if (problem) return;
-  const { form, rescue, email } = link;
+  const { form, rescue } = link;
   const button = event.submitter ?? $('form').querySelector('[type=submit]');
   button.disabled = true;
   try {
     const ask = asked(), answers = form.questions.map((q, i) => ({ key: q.key, label: q.label, value: answer(i) })).filter((_, i) => ask[i]);
-    const pdf = await makePdf({
+    const done = {
       v: 1, id: crypto.randomUUID(), template: form.id, title: form.title, answers, declaration: form.declaration,
       signedName: $('signedName').value.trim(), signature: strokes.map(s => s.map(p => p.join(',')).join(' ')).join(';'), signedAt: new Date().toISOString(),
-    });
-    const file = new File([pdf], `${form.title}.pdf`.replace(/[^\w .-]/g, ''), { type: 'application/pdf' });
+    };
+    const file = new File([await makePdf(done)], `${form.title}.pdf`.replace(/[^\w .-]/g, ''), { type: 'application/pdf' });
+    finished = { form: done, file };
     if (pdfUrl) URL.revokeObjectURL(pdfUrl);
     pdfUrl = URL.createObjectURL(file);
-    const canShare = !!navigator.canShare?.({ files: [file] });
-    const finished = () => {
-      unsaved = false; try { sessionStorage.removeItem(DRAFT); } catch { /* Nothing was kept. */ }
-      $('done').hidden = true; $('thanks').hidden = false; $('thanksTitle').focus();
-    };
-    $('share').hidden = !canShare; $('share').textContent = `Send to ${rescue}`;
-    $('share').onclick = async () => { try { await navigator.share({ files: [file], title: file.name }); finished(); } catch { /* The person closed the share window. */ } };
-    $('save').href = pdfUrl; $('save').download = file.name; $('save').onclick = () => { unsaved = false; };
-    $('save').textContent = canShare ? 'Save a copy for myself' : 'Save my form'; $('save').classList.toggle('quiet', canShare);
-    $('email').hidden = !email || canShare;
-    if (email) $('email').href = `mailto:${encodeURIComponent(email).replace('%40', '@')}?subject=${encodeURIComponent(file.name)}&body=${encodeURIComponent('My completed form is attached.')}`;
-    $('doneText').textContent = canShare
-      ? `Press the button below, choose WhatsApp, email or wherever you usually talk to ${rescue}, then press send.${email ? ` Their email is ${email}.` : ''}`
-      : `Save your form, then attach it to a message or email to ${rescue}${email ? ` at ${email}` : ''}.`;
-    $('thanksText').textContent = `Once your message shows as sent, you are finished. ${rescue} will be in touch.`;
-    $('form').hidden = true; $('done').hidden = false; scrollTo(0, 0); $('doneTitle').focus();
+    for (const id of ['save', 'saveAfter']) { $(id).href = pdfUrl; $(id).download = file.name; }
+    review(done);
+    const direct = !!link.to || link.preview;
+    $('sendError').textContent = ''; $('send').hidden = !direct; $('send').textContent = `Send to ${rescue}`; $('share').hidden = $('email').hidden = true;
+    $('doneText').textContent = `Nothing has been sent yet. Please look through your answers. ${direct ? 'If you are happy with them, press Send.' : offerMessage()}`;
+    only('done'); $('doneTitle').focus({ preventScroll: true });
   } catch {
     $('error').textContent = 'The form could not be created. Try removing the photos.';
   } finally { button.disabled = false; }
 };
-$('again').onclick = () => { $('thanks').hidden = true; $('done').hidden = false; };
-$('back').onclick = () => { $('done').hidden = true; $('form').hidden = false; };
+
+$('send').onclick = async () => {
+  const { rescue, to, preview } = link, button = $('send');
+  if (preview) { $('sendError').textContent = 'This is a preview, so nothing was sent.'; return; }
+  button.disabled = $('back').disabled = true; button.textContent = 'Sending…'; $('sendError').textContent = '';
+  try {
+    const parts = [words(JSON.stringify(finished.form)), ...photos.map(p => p.jpeg)];
+    const letter = join(...parts.flatMap(p => { const size = new DataView(new ArrayBuffer(4)); size.setUint32(0, p.length); return [size, p]; }));
+    await post('letter_send', { box: to.box, id: finished.form.id, body: toBase64(await lock(letter, to.key)) }, 90);
+    thank('Sent', `Your form has been sent to ${rescue}. There is nothing else you need to do. They will be in touch.`);
+  } catch (e) {
+    $('sendError').textContent = e.status === 404 ? `${rescue} is no longer taking this form. Please ask them for a new link.`
+      : e.status ? 'Your form could not be sent just now. Your answers are still here. Try again in a little while.'
+      : 'Your form could not be sent. Your answers are still here. Check your internet connection, then try again.';
+    button.textContent = 'Try again'; offerMessage();
+  } finally { button.disabled = $('back').disabled = false; }
+};
+$('again').onclick = () => only('done');
+$('back').onclick = () => only('form');
 addEventListener('beforeunload', e => { if (unsaved) e.preventDefault(); });
 addEventListener('hashchange', () => location.reload());
+$('retry').onclick = () => location.reload();
 
-readLink().then(data => { link = data; show(); }, () => { $('intro').textContent = 'This link is incomplete or out of date. Please ask the rescue to send it again.'; });
+readLink().then(data => { link = data; show(); }, e => {
+  $('intro').textContent = e.closed ? 'This form is closed. Please ask the rescue for a new link.' : e.offline ? 'The form could not be loaded. Check your internet connection, then try again.' : 'This link is incomplete or out of date. Please ask the rescue to send it again.';
+  $('retry').hidden = !e.offline;
+});
