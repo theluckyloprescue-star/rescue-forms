@@ -56,6 +56,8 @@ button:disabled { opacity: .6; }
 #error { margin: 1rem .25rem 0; color: var(--bad); font-weight: 700; }
 #error:empty { display: none; }
 footer { margin: 2rem .25rem 0; }
+footer + footer { margin-top: .5rem; }
+footer a, .card a:not(.button) { color: var(--accent); }
 #doneText { margin: 0 .25rem 1rem; }
 /* The answers to look over, with the buttons always in sight below them. */
 dl { margin: 0; }
