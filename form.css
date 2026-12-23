@@ -1,0 +1,58 @@
+@font-face { font-family: Nunito; src: url(nunito.woff2) format("woff2"); font-weight: 200 1000; font-display: swap; }
+:root {
+  color-scheme: light dark; --main: #2b6e4f;
+  --accent: var(--main); --on-accent: #fff; --page: color-mix(in srgb, var(--main) 9%, #fff); --panel: #fff; --field: #fff; --chosen: color-mix(in srgb, var(--main) 13%, #fff);
+  --text: #1a1c1b; --quiet: #4a504d; --line: #727976; --soft: color-mix(in srgb, var(--main) 25%, #fff); --bad: #b3261e;
+}
+@media (prefers-color-scheme: dark) { :root {
+  --accent: color-mix(in srgb, var(--main) 40%, #fff); --on-accent: color-mix(in srgb, var(--main) 35%, #000); --page: color-mix(in srgb, var(--main) 8%, #111413); --panel: color-mix(in srgb, var(--main) 17%, #111413); --field: color-mix(in srgb, var(--main) 6%, #111413);
+  --chosen: color-mix(in srgb, var(--main) 38%, #111413); --text: #e5e8e6; --quiet: #c0c7c3; --line: #8b938f; --soft: color-mix(in srgb, var(--main) 40%, #111413); --bad: #ffb4ab;
+} }
+/* The colours a rescue can choose in the app. */
+[data-colour=Teal] { --main: #0c6e70; } [data-colour=Ocean] { --main: #1c639c; } [data-colour=Violet] { --main: #6a4ba3; } [data-colour=Berry] { --main: #a6336a; }
+[data-colour=Sunset] { --main: #ad4518; } [data-colour=Cocoa] { --main: #7b5034; } [data-colour=Slate] { --main: #465a6d; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--page); color: var(--text); font: 500 1.0625rem/1.5 Nunito, system-ui, sans-serif; overflow-wrap: break-word; }
+main { max-width: 42rem; margin: auto; padding: 1rem .875rem 3rem; }
+.card { margin: 0 0 .75rem; padding: 1.25rem; border: 1px solid var(--soft); border-radius: 1rem; background: var(--panel); min-width: 0; }
+header.card { border-top: .625rem solid var(--accent); }
+.card > :first-child { margin-top: 0; }
+.card > :last-child { margin-bottom: 0; }
+h1 { margin: 0 0 .5rem; font-size: 1.875rem; font-weight: 800; line-height: 1.2; }
+h2 { margin: 1.75rem .25rem .75rem; font-size: 1.375rem; font-weight: 800; line-height: 1.25; }
+.card h2 { margin: 0 0 .5rem; }
+#rescue { margin: 0 0 .125rem; color: var(--accent); font-weight: 800; }
+#intro, #declaration, #doneText, #thanksText { margin: 0 0 1rem; white-space: pre-line; }
+label, legend, .label { display: block; margin: 0 0 .5rem; padding: 0; font-weight: 700; }
+fieldset.card { display: block; }
+/* A legend normally sits on the border. This keeps it inside the card. */
+legend { float: left; width: 100%; }
+legend + * { clear: both; }
+.help, footer, #needed { color: var(--quiet); font-size: .95rem; }
+.help { margin: -.25rem 0 .75rem; }
+.star { color: var(--bad); font-weight: 800; }
+input:not([type=checkbox], [type=radio], [type=file]), select, textarea { width: 100%; min-height: 3.25rem; padding: .7rem .875rem; border: 1px solid var(--line); border-radius: .75rem; background: var(--field); color: inherit; font: inherit; }
+input[type=file] { max-width: 100%; font: inherit; }
+input::file-selector-button { min-height: 2.75rem; margin-right: .75rem; padding: 0 1.125rem; border: 0; border-radius: 2rem; background: var(--chosen); color: var(--text); font: inherit; font-weight: 700; }
+textarea { min-height: 7rem; resize: vertical; }
+.option { display: flex; gap: .875rem; align-items: center; min-height: 3rem; margin: 0 0 .5rem; padding: .625rem .875rem; border: 1px solid var(--soft); border-radius: .75rem; font-weight: 600; cursor: pointer; }
+.option:has(:checked) { border-color: var(--accent); background: var(--chosen); }
+.option input { width: 1.375rem; height: 1.375rem; flex: none; margin: 0; accent-color: var(--accent); }
+.options.short { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.75rem, 1fr)); gap: .5rem; }
+.options.short .option { margin: 0; }
+.other { margin-top: .25rem; }
+.card:has([aria-invalid=true]) { border-color: var(--bad); box-shadow: inset 0 0 0 1px var(--bad); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+#signLabel { margin-top: 1.25rem; }
+#pad { display: block; width: 100%; aspect-ratio: 3; border: 1px solid var(--line); border-radius: .75rem; background: #fff; touch-action: none; }
+#previews { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+#previews:empty { display: none; }
+#previews img { width: 6rem; height: 6rem; object-fit: cover; border-radius: .75rem; }
+button, .button { display: block; width: 100%; min-height: 3.25rem; margin-top: .75rem; padding: .8rem 1.25rem; border: 1px solid var(--accent); border-radius: 2rem; background: var(--accent); color: var(--on-accent); font: inherit; font-weight: 800; text-align: center; text-decoration: none; cursor: pointer; }
+button:disabled { opacity: .6; }
+.quiet, .text { background: transparent; color: var(--accent); }
+.text { width: auto; min-height: 2.75rem; margin-top: .25rem; padding: .5rem .25rem; border: 0; }
+#error { margin: 1rem .25rem 0; color: var(--bad); font-weight: 700; }
+#error:empty { display: none; }
+footer { margin: 2rem .25rem 0; }

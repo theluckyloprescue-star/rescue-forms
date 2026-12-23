@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- connect-src 'none' stops this page sending answers anywhere, even by mistake. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src blob: data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Rescue form</title>
+<link rel="stylesheet" href="form.css">
+</head>
+<body>
+<main>
+  <header class="card">
+    <p id="rescue"></p>
+    <h1 id="title">Rescue form</h1>
+    <p id="intro">Loading…</p>
+    <p id="needed" hidden><span class="star">*</span> means we need an answer</p>
+  </header>
+  <form id="form" hidden novalidate>
+    <div id="questions"></div>
+    <h2>Photos</h2>
+    <div class="card">
+      <label for="photos">Add up to 4 photos</label>
+      <p class="help">Only if you have any that would help</p>
+      <input id="photos" type="file" accept="image/*" multiple>
+      <div id="previews"></div>
+    </div>
+    <h2>Declaration</h2>
+    <div class="card">
+      <p id="declaration"></p>
+      <label class="option"><input type="checkbox" id="agree"> <span>I agree with the declaration <span class="star">*</span></span></label>
+    </div>
+    <div class="card">
+      <label for="signedName">Your full name <span class="star">*</span></label>
+      <p class="help">Typing your name counts as your signature</p>
+      <input id="signedName" type="text" autocomplete="name" maxlength="200" required>
+      <p id="signLabel" class="label">You can also sign with your finger</p>
+      <canvas id="pad" width="600" height="200" aria-labelledby="signLabel"></canvas>
+      <button type="button" id="clear" class="text">Clear signature</button>
+    </div>
+    <p id="error" role="alert"></p>
+    <button type="submit">Finish</button>
+  </form>
+  <section id="done" class="card" hidden>
+    <h2 tabindex="-1" id="doneTitle">One last step</h2>
+    <p id="doneText"></p>
+    <button type="button" id="share" hidden></button>
+    <a id="save" class="button">Save my form</a>
+    <a id="email" class="button quiet" hidden>Write an email</a>
+    <button type="button" id="back" class="text">Change my answers</button>
+  </section>
+  <section id="thanks" class="card" hidden>
+    <h2 tabindex="-1" id="thanksTitle">Thank you</h2>
+    <p id="thanksText"></p>
+    <button type="button" id="again" class="text">Send it again</button>
+  </section>
+  <footer>Your answers stay on this device until you send them. This website does not receive or keep them.</footer>
+</main>
+<script src="forms.js"></script>
+<script src="form.js"></script>
+</body>
+</html>
