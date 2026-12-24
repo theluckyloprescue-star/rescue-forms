@@ -16,6 +16,7 @@
     <p id="rescue"></p>
     <h1 id="title">Rescue form</h1>
     <p id="intro">Loading…</p>
+    <noscript><p>This form needs JavaScript, which is switched off in this web browser.</p></noscript>
     <p id="needed" hidden><span class="star">*</span> means we need an answer</p>
   </header>
   <form id="form" hidden novalidate>
@@ -24,6 +25,7 @@
     <div class="card">
       <label for="photos">Add up to 4 photos</label>
       <p class="help">Only if you have any that would help</p>
+      <p id="photoNote" class="note" role="status"></p>
       <input id="photos" type="file" accept="image/*" multiple>
       <div id="previews"></div>
     </div>
@@ -69,6 +71,7 @@
   <footer id="footer"></footer>
   <footer><a href="privacy.html" target="_blank" rel="noopener">Privacy policy</a></footer>
 </main>
+<script src="old.js"></script>
 <script src="post.js"></script>
 <script src="forms.js"></script>
 <script src="form.js"></script>

@@ -55,6 +55,8 @@ button:disabled { opacity: .6; }
 .text { width: auto; min-height: 2.75rem; margin-top: .25rem; padding: .5rem .25rem; border: 0; }
 #error { margin: 1rem .25rem 0; color: var(--bad); font-weight: 700; }
 #error:empty { display: none; }
+.note { margin: 0 0 .75rem; font-weight: 700; }
+.note:empty { display: none; }
 footer { margin: 2rem .25rem 0; }
 footer + footer { margin-top: .5rem; }
 footer a, .card a:not(.button) { color: var(--accent); }

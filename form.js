@@ -111,6 +111,7 @@ function card(q, id) {
     const type = { NUMBER: 'number', DATE: 'date', PHONE: 'tel', EMAIL: 'email' }[q.type] || 'text';
     input = el('input', { ...common, type, maxLength: 500 });
     if (type === 'number') { input.min = 0; input.step = 'any'; }
+    if (type === 'date') { input.min = '1900-01-01'; input.max = '2100-12-31'; } // Years are easily typed wrong.
     if (type === 'email') { input.autocapitalize = 'none'; input.spellcheck = false; }
   }
   const fill = { 'person.name': 'name', 'person.phone': 'tel', 'person.email': 'email', 'person.address': 'street-address' }[q.key];
@@ -168,13 +169,14 @@ function answer(i) {
 // Choosing a photo can make a phone reload the page, so written answers are kept until this tab is closed or the form is sent.
 const DRAFT = 'draft' + location.hash;
 const boxes = () => [...$('form').querySelectorAll('input:not([type=file]), select, textarea')];
-function keep() { try { sessionStorage.setItem(DRAFT, JSON.stringify([boxes().map(b => /radio|checkbox/.test(b.type) ? b.checked : b.value), strokes, JSON.stringify(link.form)])); } catch { /* Private browsing can forbid this. */ } }
+function keep() { try { sessionStorage.setItem(DRAFT, JSON.stringify([boxes().map(b => /radio|checkbox/.test(b.type) ? b.checked : b.value), strokes, JSON.stringify(link.form), photos.length])); } catch { /* Private browsing can forbid this. */ } }
 function restore() {
   try {
-    const [values, lines, form] = JSON.parse(sessionStorage.getItem(DRAFT)) || [];
+    const [values, lines, form, pictures] = JSON.parse(sessionStorage.getItem(DRAFT)) || [];
     if (form !== JSON.stringify(link.form)) return; // Nothing kept, or the rescue has changed the questions since.
     boxes().forEach((b, i) => { if (/radio|checkbox/.test(b.type)) b.checked = !!values[i]; else b.value = values[i] ?? ''; });
     strokes = lines; redraw();
+    if (pictures) $('photoNote').textContent = `Please add your ${pictures > 1 ? 'photos' : 'photo'} again. ${pictures > 1 ? 'They were' : 'It was'} lost when this page was loaded again.`;
     for (const box of $('form').querySelectorAll('fieldset')) box.onchange?.();
     document.activeElement?.blur(); scrollTo(0, 0);
   } catch { /* Start afresh. */ }
@@ -200,14 +202,14 @@ async function shrink(file) {
   const image = await createImageBitmap(file);
   const scale = Math.min(1, PHOTO_SIDE / Math.max(image.width, image.height));
   const c = el('canvas', { width: Math.round(image.width * scale), height: Math.round(image.height * scale) });
-  c.getContext('2d').drawImage(image, 0, 0, c.width, c.height);
+  c.getContext('2d').drawImage(image, 0, 0, c.width, c.height); image.close();
   let small = await jpeg(c, .8);
   for (let quality = .6; small.length > 1_000_000 && quality > .2; quality -= .15) small = await jpeg(c, quality);
   return { canvas: c, jpeg: small };
 }
 const jpeg = async (c, quality) => new Uint8Array(await (await new Promise(r => c.toBlob(r, 'image/jpeg', quality))).arrayBuffer());
 $('photos').onchange = async () => {
-  $('error').textContent = '';
+  $('error').textContent = $('photoNote').textContent = '';
   const files = [...$('photos').files];
   photos = [];
   for (const file of files.slice(0, MAX_PHOTOS)) {
@@ -215,18 +217,23 @@ $('photos').onchange = async () => {
   }
   if (files.length > MAX_PHOTOS) $('error').textContent = `Only the first ${MAX_PHOTOS} photos were added.`;
   $('previews').replaceChildren(...photos.map(p => el('img', { src: p.canvas.toDataURL('image/jpeg', .5), alt: 'Photo you added' })));
+  keep();
 };
 
-/** Pages are drawn as pictures so that names in any alphabet appear correctly. */
-function drawPages(form) {
-  const W = 1240, H = 1754, M = 90, pages = [];
-  let c, y;
-  const page = () => { const canvas = el('canvas', { width: W, height: H }); c = canvas.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, W, H); c.fillStyle = '#111'; c.textBaseline = 'top'; pages.push(canvas); y = M; };
-  const text = (value, font, size, gap) => {
-    c.font = `${font} ${size}px sans-serif`;
+const W = 1240, H = 1754;
+/**
+ * Works out what goes where, as a list of things to draw for each page. Pages become pictures, so that names in any alphabet appear correctly.
+ * They are drawn one at a time, because a long form would not fit in a small phone's memory all at once.
+ */
+function layOut(form) {
+  const M = 90, pages = [], c = el('canvas').getContext('2d');
+  let y;
+  const page = () => { pages.push([]); y = M; }, draw = what => { const at = y; pages.at(-1).push(c => what(c, at)); };
+  const text = (value, weight, size, gap) => {
+    const font = c.font = `${weight} ${size}px sans-serif`;
     for (const paragraph of String(value).split('\n')) {
       let line = '';
-      const put = () => { if (y + size * 1.4 > H - M) { page(); c.font = `${font} ${size}px sans-serif`; } c.fillText(line, M, y); y += size * 1.4; line = ''; };
+      const put = () => { if (y + size * 1.4 > H - M) page(); const said = line; draw((c, y) => { c.font = font; c.fillText(said, M, y); }); y += size * 1.4; line = ''; };
       for (let word of paragraph.split(' ')) {
         if (line && c.measureText(line + ' ' + word).width > W - 2 * M) put();
         while (c.measureText(word).width > W - 2 * M) { // A single word wider than the page
@@ -244,9 +251,9 @@ function drawPages(form) {
   text(link.rescue, 'bold', 28, 4); text(form.title, 'bold', 44, 24);
   for (const a of form.answers) { room(80); text(a.label, 'bold', 24, 0); text(a.value || 'Not answered', 'normal', 26, 14); }
   room(200); text('Declaration', 'bold', 30, 6); text(form.declaration, 'normal', 26, 16);
-  room(320); drawStrokes(c, M, y, 1); y += 210;
+  room(320); draw((c, y) => drawStrokes(c, M, y, 1)); y += 210;
   text(`Signed by ${form.signedName} on ${new Date(form.signedAt).toLocaleString('en-GB')}`, 'normal', 26, 10);
-  for (const p of photos) { const s = Math.min((W - 2 * M) / p.canvas.width, 750 / p.canvas.height); room(p.canvas.height * s + 20); c.drawImage(p.canvas, M, y, p.canvas.width * s, p.canvas.height * s); y += p.canvas.height * s + 20; }
+  for (const p of photos) { const s = Math.min((W - 2 * M) / p.canvas.width, 750 / p.canvas.height); room(p.canvas.height * s + 20); draw((c, y) => c.drawImage(p.canvas, M, y, p.canvas.width * s, p.canvas.height * s)); y += p.canvas.height * s + 20; }
   return pages;
 }
 
@@ -255,10 +262,12 @@ async function makePdf(form) {
   let size = 0;
   const add = data => { const bytes = typeof data === 'string' ? ascii.encode(data) : data; parts.push(bytes); size += bytes.length; };
   const object = (n, head, stream) => { offsets[n] = size; add(`${n} 0 obj\n${head}\n`); if (stream) { add('stream\n'); add(stream); add('\nendstream\n'); } add('endobj\n'); };
-  const pages = drawPages(form);
+  const canvas = el('canvas', { width: W, height: H }), c = canvas.getContext('2d');
   add('%PDF-1.4\n%\u00e2\u00e3\u00cf\u00d3\n');
   let n = 3; const kids = [];
-  for (const canvas of pages) {
+  for (const page of layOut(form)) {
+    c.fillStyle = '#fff'; c.fillRect(0, 0, W, H); c.fillStyle = '#111'; c.textBaseline = 'top';
+    for (const draw of page) draw(c);
     const image = await jpeg(canvas, .75), draw = ascii.encode('q 595 0 0 842 0 0 cm /I Do Q');
     kids.push(n);
     object(n, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /I ${n + 1} 0 R >> >> /Contents ${n + 2} 0 R >>`);
@@ -353,6 +362,8 @@ $('form').onsubmit = async event => {
     $('sendError').textContent = ''; $('send').hidden = !direct; $('send').textContent = `Send to ${rescue}`; $('share').hidden = $('email').hidden = true;
     $('doneText').textContent = `Nothing has been sent yet. Please look through your answers. ${direct ? 'If you are happy with them, press Send.' : offerMessage()}`;
     only('done'); $('doneTitle').focus({ preventScroll: true });
+    // The phone's own Back button then goes back to the answers, not away from the form.
+    if (!history.state) history.pushState('review', '');
   } catch {
     $('error').textContent = 'The form could not be created. Try removing the photos.';
   } finally { button.disabled = false; }
@@ -365,7 +376,7 @@ $('send').onclick = async () => {
   try {
     const parts = [words(JSON.stringify(finished.form)), ...photos.map(p => p.jpeg)];
     const letter = join(...parts.flatMap(p => { const size = new DataView(new ArrayBuffer(4)); size.setUint32(0, p.length); return [size, p]; }));
-    await post('letter_send', { box: to.box, id: finished.form.id, body: toBase64(await lock(letter, to.key)) }, 90);
+    await post('letter_send', { box: to.box, id: finished.form.id, body: toBase64(await lock(letter, to.key)) }, 240); // Four photos take a while in the countryside.
     thank('Sent', `Your form has been sent to ${rescue}. There is nothing else you need to do. They will be in touch.`);
   } catch (e) {
     $('sendError').textContent = e.status === 404 ? `${rescue} is no longer taking this form. Please ask them for a new link.`
@@ -376,11 +387,12 @@ $('send').onclick = async () => {
 };
 $('again').onclick = () => only('done');
 $('back').onclick = () => only('form');
+addEventListener('popstate', () => { if (!$('done').hidden && !$('send').disabled) only('form'); });
 addEventListener('beforeunload', e => { if (unsaved) e.preventDefault(); });
 addEventListener('hashchange', () => location.reload());
 $('retry').onclick = () => location.reload();
 
-readLink().then(data => { link = data; show(); }, e => {
+if (!window.tooOld) readLink().then(data => { link = data; show(); }, e => {
   $('intro').textContent = e.closed ? 'This form is closed. Please ask the rescue for a new link.' : e.offline ? 'The form could not be loaded. Check your internet connection, then try again.' : 'This link is incomplete or out of date. Please ask the rescue to send it again.';
   $('retry').hidden = !e.offline;
 });
